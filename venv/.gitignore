@@ -1,0 +1,25 @@
+# Entorno virtual
+venv/
+env/
+ENV/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Base de datos (No se sube la local para evitar conflictos)
+db.sqlite3
+
+# IDEs
+.vscode/
+.idea/
+
+# Media y Logs
+media/
+*.log
+
+# Sistema
+Thumbs.db
+.DS_Store

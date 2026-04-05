@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Ejecutivo</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background: #f4f6f9;
+            color: #1f2937;
+        }
+
+        header {
+            background: #1f2937;
+            color: white;
+            padding: 20px;
+        }
+
+        .contenedor {
+            width: 95%;
+            margin: 20px auto;
+        }
+
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        .grid-kpis {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+        }
+
+        .kpi {
+            border-left: 6px solid #3b82f6;
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .kpi h3 {
+            margin: 0;
+            font-size: 14px;
+        }
+
+        .kpi p {
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .grid-graficas {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        form .fila {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+        }
+
+        input, select, button, a.boton {
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        button, a.boton {
+            background: #1f2937;
+            color: white;
+            cursor: pointer;
+            text-decoration: none;
+        }
+
+        .acciones {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        canvas {
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Dashboard Ejecutivo de Ventas</h1>
+    <p>Visualización general del desempeño comercial</p>
+</header>
+
+<div class="contenedor">
+
+    <!-- FILTROS -->
+    <section class="card">
+        <h2>Filtros</h2>
+
+        <form method="get">
+            <div class="fila">
+
+                <div>
+                    <label>Fecha inicio</label>
+                    <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}">
+                </div>
+
+                <div>
+                    <label>Fecha fin</label>
+                    <input type="date" name="fecha_fin" value="{{ fecha_fin }}">
+                </div>
+
+                <div>
+                    <label>Cliente</label>
+                    <select name="cliente">
+                        <option value="">Todos</option>
+                        {% for cliente in clientes %}
+                        <option value="{{ cliente.id }}" {% if cliente_id == cliente.id|stringformat:"s" %}selected{% endif %}>
+                            {{ cliente.nombre }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label>Vendedor</label>
+                    <select name="vendedor">
+                        <option value="">Todos</option>
+                        {% for vendedor in vendedores %}
+                        <option value="{{ vendedor.id }}" {% if vendedor_id == vendedor.id|stringformat:"s" %}selected{% endif %}>
+                            {{ vendedor.nombre }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <button type="submit">Aplicar</button>
+                </div>
+
+            </div>
+        </form>
+    </section>
+
+    <!-- KPIs -->
+    <section class="card">
+        <h2>Indicadores</h2>
+
+        <div class="grid-kpis">
+            <div class="kpi"><h3>Total ventas</h3><p>${{ total_ventas|floatformat:2 }}</p></div>
+            <div class="kpi"><h3>Total docs</h3><p>{{ total_documentos }}</p></div>
+            <div class="kpi"><h3>Ticket promedio</h3><p>${{ ticket_promedio|floatformat:2 }}</p></div>
+            <div class="kpi"><h3>Venta máxima</h3><p>${{ venta_maxima|floatformat:2 }}</p></div>
+            <div class="kpi"><h3>Productos vendidos</h3><p>{{ total_productos_vendidos }}</p></div>
+            <div class="kpi"><h3>Métodos usados</h3><p>{{ metodos_usados }}</p></div>
+        </div>
+    </section>
+
+    <!-- ACCIONES -->
+    <section class="card">
+        <h2>Acciones</h2>
+
+        <div class="acciones">
+           <a class="boton" href="{% url 'lista_ventas' %}">Ventas</a>
+            <a class="boton" href="{% url 'reporte_mensual' %}">Mensual</a>
+            <a class="boton" href="{% url 'dashboard_comparativo' %}">Comparativo</a>
+            <a class="boton" href="{% url 'exportar_ventas_excel' %}">Excel</a>
+        </div>
+    </section>
+
+    <!-- GRÁFICAS -->
+    <section class="grid-graficas">
+
+        <div class="card">
+            <h3>Métodos de pago</h3>
+            <canvas id="metodo"></canvas>
+        </div>
+
+        <div class="card">
+            <h3>Ventas por vendedor</h3>
+            <canvas id="vendedor"></canvas>
+        </div>
+
+        <div class="card">
+            <h3>Productos más vendidos</h3>
+            <canvas id="productos"></canvas>
+        </div>
+
+        <div class="card">
+            <h3>Ventas por categoría</h3>
+            <canvas id="categoria"></canvas>
+        </div>
+
+    </section>
+
+</div>
+
+<script>
+const metodo = JSON.parse('{{ ventas_por_metodo_json|escapejs }}');
+const vendedor = JSON.parse('{{ ventas_por_vendedor_json|escapejs }}');
+const productos = JSON.parse('{{ productos_mas_vendidos_json|escapejs }}');
+const categoria = JSON.parse('{{ ventas_por_categoria_json|escapejs }}');
+
+new Chart(document.getElementById('metodo'), {
+    type: 'bar',
+    data: {
+        labels: metodo.map(x => x.metodo_pago__nombre),
+        datasets: [{
+            data: metodo.map(x => x.total),
+            backgroundColor: '#3b82f6'
+        }]
+    }
+});
+
+new Chart(document.getElementById('vendedor'), {
+    type: 'bar',
+    data: {
+        labels: vendedor.map(x => x.vendedor__nombre),
+        datasets: [{
+            data: vendedor.map(x => x.total),
+            backgroundColor: '#10b981'
+        }]
+    }
+});
+
+new Chart(document.getElementById('productos'), {
+    type: 'bar',
+    data: {
+        labels: productos.map(x => x.producto__nombre),
+        datasets: [{
+            data: productos.map(x => x.total_cantidad),
+            backgroundColor: '#f59e0b'
+        }]
+    }
+});
+
+new Chart(document.getElementById('categoria'), {
+    type: 'pie',
+    data: {
+        labels: categoria.map(x => x.producto__categoria__nombre),
+        datasets: [{
+            data: categoria.map(x => x.total_importe),
+            backgroundColor: ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6']
+        }]
+    }
+});
+</script>
+
+</body>
+</html>
